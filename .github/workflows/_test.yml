@@ -48,10 +48,9 @@ jobs:
     strategy:
       matrix:
         python-version:
-#          - "3.9"
-#          - "3.10"
 #          - "3.11"
           - "3.12"
+          - "3.15"
     name: Python ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@v4
@@ -74,11 +73,11 @@ jobs:
           # postgress password is required; alternatively, you can run:
           # `PGPASSWORD=postgres_password psql ...`
           PGPASSWORD: langchain
-      - name: Set up Python ${{ inputs.python-version }} + uv
+      - name: Set up Python ${{ matrix.python-version }} + uv
         uses: "./.github/actions/uv_setup"
         id: setup-python
         with:
-          python-version: ${{ inputs.python-version }}
+          python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         shell: bash
         run: uv sync --group test
