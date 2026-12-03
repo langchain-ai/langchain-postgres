@@ -582,6 +582,9 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+benchmark = [
+    { name = "pytest-benchmark" },
+]
 test = [
     { name = "codespell" },
     { name = "langchain-tests" },
@@ -609,6 +612,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+benchmark = [{ name = "pytest-benchmark", specifier = ">=5,<6" }]
 test = [
     { name = "codespell", specifier = ">=2.4.1" },
     { name = "langchain-tests", specifier = ">=1.1.5" },

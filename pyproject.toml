@@ -21,6 +21,9 @@ dependencies = [
 "Source Code" = "https://github.com/langchain-ai/langchain-postgres/tree/master/langchain_postgres"
 
 [dependency-groups]
+benchmark = [
+    "pytest-benchmark>=5,<6",
+]
 test = [
     "codespell>=2.4.1",
     "langchain-tests>=1.1.5",
