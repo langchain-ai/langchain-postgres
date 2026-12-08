@@ -265,6 +265,18 @@ class TestVectorStoreSearch:
         )
         assert results[0][0] == Document(page_content="bar", id=ids[1])
 
+    async def test_amax_marginal_relevance_search_uses_fetch_k_default(
+        self, engine: PGEngine, vs: PGVectorStore
+    ) -> None:
+        vs_small_k = await PGVectorStore.create(
+            engine,
+            embedding_service=embeddings_service,
+            table_name=DEFAULT_TABLE,
+            k=1,
+        )
+        results = await vs_small_k.amax_marginal_relevance_search("bar", k=3)
+        assert len(results) == 3
+
     async def test_aget_by_ids(self, vs: PGVectorStore) -> None:
         test_ids = [ids[0]]
         results = await vs.aget_by_ids(ids=test_ids)
