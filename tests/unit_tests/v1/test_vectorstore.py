@@ -1,7 +1,16 @@
 """Test PGVector functionality."""
 
 import contextlib
-from typing import Any, AsyncGenerator, Dict, Generator, List, Optional, Sequence
+from typing import (
+    Any,
+    AsyncGenerator,
+    Dict,
+    Generator,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 import pytest
 from langchain_core.documents import Document
@@ -141,6 +150,71 @@ async def test_async_pgvector_with_metadatas() -> None:
     )
     output = await docsearch.asimilarity_search("foo", k=1)
     _compare_documents(output, [Document(page_content="foo", metadata={"page": "0"})])
+
+
+class _KwargsRecordingPGVector(PGVector):
+    """Records the kwargs that reach the score-by-vector search."""
+
+    seen_kwargs: List[Dict[str, Any]] = []
+
+    def similarity_search_with_score_by_vector(
+        self,
+        embedding: List[float],
+        k: int = 4,
+        filter: Optional[dict] = None,
+        **kwargs: Any,
+    ) -> List[Tuple[Document, float]]:
+        self.seen_kwargs.append(kwargs)
+        return super().similarity_search_with_score_by_vector(
+            embedding, k=k, filter=filter
+        )
+
+    async def asimilarity_search_with_score_by_vector(
+        self,
+        embedding: List[float],
+        k: int = 4,
+        filter: Optional[dict] = None,
+        **kwargs: Any,
+    ) -> List[Tuple[Document, float]]:
+        self.seen_kwargs.append(kwargs)
+        return await super().asimilarity_search_with_score_by_vector(
+            embedding, k=k, filter=filter
+        )
+
+
+def test_pgvector_search_passes_kwargs_through() -> None:
+    """Extra kwargs given to the search methods should reach the inner search."""
+    store = _KwargsRecordingPGVector.from_texts(
+        texts=["foo", "bar", "baz"],
+        collection_name="test_collection",
+        embedding=FakeEmbeddingsWithAdaDimension(),
+        connection=CONNECTION_STRING,
+        pre_delete_collection=True,
+    )
+    assert isinstance(store, _KwargsRecordingPGVector)
+    store.seen_kwargs = []
+    store.similarity_search("foo", k=1, custom="a")
+    store.similarity_search_with_score("foo", k=1, custom="b")
+    store.similarity_search_with_relevance_scores("foo", k=1, custom="c")
+    assert store.seen_kwargs == [{"custom": "a"}, {"custom": "b"}, {"custom": "c"}]
+
+
+@pytest.mark.asyncio
+async def test_async_pgvector_search_passes_kwargs_through() -> None:
+    """Extra kwargs given to the search methods should reach the inner search."""
+    store = await _KwargsRecordingPGVector.afrom_texts(
+        texts=["foo", "bar", "baz"],
+        collection_name="test_collection",
+        embedding=FakeEmbeddingsWithAdaDimension(),
+        connection=CONNECTION_STRING,
+        pre_delete_collection=True,
+    )
+    assert isinstance(store, _KwargsRecordingPGVector)
+    store.seen_kwargs = []
+    await store.asimilarity_search("foo", k=1, custom="a")
+    await store.asimilarity_search_with_score("foo", k=1, custom="b")
+    await store.asimilarity_search_with_relevance_scores("foo", k=1, custom="c")
+    assert store.seen_kwargs == [{"custom": "a"}, {"custom": "b"}, {"custom": "c"}]
 
 
 def test_pgvector_with_metadatas_with_scores() -> None:
