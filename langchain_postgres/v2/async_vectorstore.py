@@ -55,14 +55,15 @@ SUPPORTED_OPERATORS = (
     .union(SPECIAL_CASED_OPERATORS)
 )
 
-PYTHON_TO_POSTGRES_TYPE_MAP = {
-    int: "INTEGER",
-    float: "FLOAT",
-    str: "TEXT",
-    bool: "BOOLEAN",
-    datetime.date: "DATE",
-    datetime.datetime: "TIMESTAMP",
-    datetime.time: "TIME",
+# Expected JSON type and SQL comparison type for each filter value.
+JSON_FILTER_TYPES = {
+    int: ("number", "NUMERIC"),
+    float: ("number", "NUMERIC"),
+    str: ("string", "TEXT"),
+    bool: ("boolean", "BOOLEAN"),
+    datetime.date: ("string", "DATE"),
+    datetime.datetime: ("string", "TIMESTAMP"),
+    datetime.time: ("string", "TIME"),
 }
 
 
@@ -1286,22 +1287,27 @@ class AsyncPGVectorStore(VectorStore):
             field_selector = f"{self.metadata_json_column}.{field_selector}"
 
         if "." in field_selector:
-            field_selector = "->".join(
-                field_split
-                if ind == 0
-                else f"{'>' if ind == field_selector.count('.') else ''}'{field_split}'"
-                for ind, field_split in enumerate(field_selector.split("."))
-            )
-            filter_value_type = (
-                type(filter_value[0])
-                if (isinstance(filter_value, list) or isinstance(filter_value, tuple))
-                else type(filter_value)
-            )
-            postgres_type = PYTHON_TO_POSTGRES_TYPE_MAP.get(filter_value_type)
-            if postgres_type is None:
-                raise ValueError(f"Unsupported type: {filter_value_type}")
-            if postgres_type != "TEXT" and operator != "$exists":
-                field_selector = f"({field_selector})::{postgres_type}"
+            column, *keys = field_selector.split(".")
+            parent = column + "".join(f"->'{key}'" for key in keys[:-1])
+            field_selector = f"{parent}->>'{keys[-1]}'"
+            if operator != "$exists":
+                filter_value_type = (
+                    type(filter_value[0])
+                    if isinstance(filter_value, (list, tuple))
+                    else type(filter_value)
+                )
+                if filter_value_type not in JSON_FILTER_TYPES:
+                    raise ValueError(f"Unsupported type: {filter_value_type}")
+                json_type, postgres_type = JSON_FILTER_TYPES[filter_value_type]
+                if postgres_type != "TEXT":
+                    field_selector = f"({field_selector})::{postgres_type}"
+                # Check the JSON value before ->> loses its type. CASE keeps
+                # incompatible rows from reaching the cast.
+                json_value = f"{parent}->'{keys[-1]}'"
+                field_selector = (
+                    f"CASE WHEN json_typeof(({json_value})::json) = '{json_type}' "
+                    f"THEN {field_selector} END"
+                )
 
         suffix_id = str(uuid.uuid4()).split("-")[0]
         if operator in COMPARISONS_TO_NATIVE:
@@ -1420,6 +1426,7 @@ class AsyncPGVectorStore(VectorStore):
                         "but got an empty dictionary"
                     )
             elif key.lower() == "$not":
+                # A missing key yields SQL NULL and should also match $not.
                 if isinstance(value, list):
                     not_conditions = [
                         self._create_filter_clause(item) for item in value
@@ -1428,11 +1435,13 @@ class AsyncPGVectorStore(VectorStore):
                     params = {}
                     for clause in not_conditions:
                         params.update(clause[1])
-                    not_stmts = [f"NOT {condition}" for condition in all_clauses]
+                    not_stmts = [
+                        f"({condition}) IS NOT TRUE" for condition in all_clauses
+                    ]
                     return f"({' AND '.join(not_stmts)})", params
                 elif isinstance(value, dict):
                     not_, params = self._create_filter_clause(value)
-                    return f"(NOT {not_})", params
+                    return f"(({not_}) IS NOT TRUE)", params
                 else:
                     raise ValueError(
                         f"Invalid filter condition. Expected a dictionary "
