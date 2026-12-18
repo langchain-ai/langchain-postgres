@@ -1085,3 +1085,85 @@ def test_validate_operators() -> None:
         "$not",
         "$or",
     ]
+
+
+MIXED_TYPE_METADATA: Dict[str, Dict[str, Any]] = {
+    "int_1": {"status": 1},
+    "float_1": {"status": 1.0},
+    "str_1": {"status": "1"},
+    "bool_true": {"status": True},
+    "str_archived": {"status": "archived"},
+    "no_status": {"other": "x"},
+}
+
+
+@contextlib.contextmanager
+def mixed_type_vectorstore() -> Generator[PGVector, None, None]:
+    """Get a vectorstore whose metadata mixes JSON types for one field."""
+    store = PGVector(
+        embeddings=FakeEmbeddingsWithAdaDimension(),
+        collection_name="test_mixed_type_collection",
+        connection=CONNECTION_STRING,
+        use_jsonb=True,
+    )
+    store.drop_tables()
+    store.create_tables_if_not_exists()
+    store.create_collection()
+    try:
+        store.add_texts(
+            list(MIXED_TYPE_METADATA),
+            metadatas=list(MIXED_TYPE_METADATA.values()),
+            ids=list(MIXED_TYPE_METADATA),
+        )
+        yield store
+    finally:
+        try:
+            store.drop_tables()
+        finally:
+            if store._engine is not None:
+                store._engine.dispose()
+
+
+def _search_ids(store: PGVector, test_filter: Dict[str, Any]) -> List[str]:
+    docs = store.similarity_search("meow", k=10, filter=test_filter)
+    return sorted(doc.page_content for doc in docs)
+
+
+MIXED_TYPE_FILTER_CASES = [
+    # $ne keeps rows whose value has a different JSON type than the filter value.
+    ({"status": {"$ne": "archived"}}, ["bool_true", "float_1", "int_1", "str_1"]),
+    (
+        {"status": {"$ne": 2}},
+        ["bool_true", "float_1", "int_1", "str_1", "str_archived"],
+    ),
+    ({"status": {"$ne": 1}}, ["bool_true", "str_1", "str_archived"]),
+    # $in / $nin compare JSON values like $eq, not their text form.
+    ({"status": {"$in": [1]}}, ["float_1", "int_1"]),
+    ({"status": {"$in": [1.0]}}, ["float_1", "int_1"]),
+    ({"status": {"$in": ["1"]}}, ["str_1"]),
+    ({"status": {"$eq": 1}}, ["float_1", "int_1"]),
+    ({"status": {"$eq": "1"}}, ["str_1"]),
+    (
+        {"status": {"$nin": [1]}},
+        ["bool_true", "str_1", "str_archived"],
+    ),
+    (
+        {"status": {"$nin": ["archived"]}},
+        ["bool_true", "float_1", "int_1", "str_1"],
+    ),
+    ({"status": {"$in": []}}, []),
+    (
+        {"status": {"$nin": []}},
+        ["bool_true", "float_1", "int_1", "str_1", "str_archived"],
+    ),
+]
+
+
+@pytest.mark.parametrize("test_filter, expected_ids", MIXED_TYPE_FILTER_CASES)
+def test_pgvector_mixed_type_metadata_filters(
+    test_filter: Dict[str, Any],
+    expected_ids: List[str],
+) -> None:
+    """$ne, $in and $nin handle metadata values of mixed JSON types."""
+    with mixed_type_vectorstore() as store:
+        assert _search_ids(store, test_filter) == expected_ids, test_filter

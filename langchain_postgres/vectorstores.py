@@ -1125,7 +1125,20 @@ class PGVector(VectorStore):
             operator = "$eq"
             filter_value = value
 
-        if operator in COMPARISONS_TO_NATIVE:
+        if operator == "$ne":
+            # SQL/JSON path comparisons between different JSON types yield unknown,
+            # so `$.field != $value` drops rows whose value has another type.
+            # Keep rows where the field exists and is not equal to the value instead.
+            equals = func.jsonb_path_match(
+                self.EmbeddingStore.cmetadata,
+                cast(f"$.{field} == $value", JSONPATH),
+                cast({"value": filter_value}, JSONB),
+            )
+            return sqlalchemy.and_(
+                func.jsonb_exists(self.EmbeddingStore.cmetadata, field),
+                sqlalchemy.not_(func.coalesce(equals, sqlalchemy.false())),
+            )
+        elif operator in COMPARISONS_TO_NATIVE:
             # Then we implement an equality filter
             # native is trusted input
             native = COMPARISONS_TO_NATIVE[operator]
@@ -1163,13 +1176,28 @@ class PGVector(VectorStore):
                             f"Unsupported type: {type(val)} for value: {val}"
                         )
 
-            queried_field = self.EmbeddingStore.cmetadata[field].astext
+            if operator in {"$in", "$nin"}:
+                # Compare JSON values the same way `$eq` does, instead of comparing
+                # their text form (which made 1 match "1" and miss 1.0).
+                matches = [
+                    func.jsonb_path_match(
+                        self.EmbeddingStore.cmetadata,
+                        cast(f"$.{field} == $value", JSONPATH),
+                        cast({"value": val}, JSONB),
+                    )
+                    for val in filter_value
+                ]
+                any_match = sqlalchemy.or_(*matches) if matches else sqlalchemy.false()
+                if operator == "$in":
+                    return any_match
+                # `$nin` keeps rows whose field exists and matches none of the values.
+                return sqlalchemy.and_(
+                    func.jsonb_exists(self.EmbeddingStore.cmetadata, field),
+                    sqlalchemy.not_(func.coalesce(any_match, sqlalchemy.false())),
+                )
 
-            if operator in {"$in"}:
-                return queried_field.in_([str(val) for val in filter_value])
-            elif operator in {"$nin"}:
-                return ~queried_field.in_([str(val) for val in filter_value])
-            elif operator in {"$like"}:
+            queried_field = self.EmbeddingStore.cmetadata[field].astext
+            if operator in {"$like"}:
                 return queried_field.like(filter_value)
             elif operator in {"$ilike"}:
                 return queried_field.ilike(filter_value)
