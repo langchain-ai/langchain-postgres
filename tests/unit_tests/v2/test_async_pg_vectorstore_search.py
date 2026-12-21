@@ -322,6 +322,25 @@ class TestVectorStoreSearch:
             embedding, lambda_mult=0.75, fetch_k=10
         )
         assert results[0][0] == Document(page_content="bar", id=ids[1])
+        
+    async def test_amax_marginal_relevance_search_default_fetch_k(
+        self, engine: PGEngine
+    ) -> None:
+        table_name = "mmr_fetch_k" + str(uuid.uuid4()).replace("-", "_")
+        await engine._ainit_vectorstore_table(
+            table_name, VECTOR_SIZE, store_metadata=False
+        )
+        try:
+            vs = await AsyncPGVectorStore.create(
+                engine,
+                embedding_service=embeddings_service,
+                table_name=table_name,
+            )
+            await vs.aadd_texts([f"doc {i}" for i in range(20)])
+            results = await vs.amax_marginal_relevance_search("doc", k=10)
+            assert len(results) == 10
+        finally:
+            await engine.adrop_table(table_name)
 
     async def test_similarity_search_score(self, vs_custom: AsyncPGVectorStore) -> None:
         results = await vs_custom.asimilarity_search_with_score("foo")
