@@ -259,6 +259,14 @@ FILTERING_TEST_CASES = [
     ({"specs.weight": {"$eq": True}}, []),
     ({"specs.weight": {"$between": [9, 10]}}, ["EC002"]),
     ({"specs.weight": {"$in": [12, 20]}}, ["WH001", "FT004"]),
+    ({"specs.weight": {"$nin": ["n/a"]}}, ["WH001", "FT004", "EC002"]),
+    ({"specs.weight": {"$nin": [12, 20]}}, ["WB003", "EC002"]),
+    # A missing key is excluded by $nin but included by $not of $in.
+    ({"specs.battery_life_days": {"$nin": ["n/a"]}}, ["FT004"]),
+    (
+        {"$not": {"specs.battery_life_days": {"$in": ["n/a"]}}},
+        ["WH001", "FT004", "WB003", "EC002"],
+    ),
     ({"$not": [{"specs.battery_life_days": {"$lte": 7}}]}, ["WH001", "WB003", "EC002"]),
     ({"$not": {"specs.weight": {"$gt": 10}}}, ["WB003", "EC002"]),
 ]

@@ -1286,10 +1286,12 @@ class AsyncPGVectorStore(VectorStore):
         ):
             field_selector = f"{self.metadata_json_column}.{field_selector}"
 
+        json_text = None
         if "." in field_selector:
             column, *keys = field_selector.split(".")
             parent = column + "".join(f"->'{key}'" for key in keys[:-1])
-            field_selector = f"{parent}->>'{keys[-1]}'"
+            json_text = f"{parent}->>'{keys[-1]}'"
+            field_selector = json_text
             if operator != "$exists":
                 filter_value_type = (
                     type(filter_value[0])
@@ -1347,10 +1349,12 @@ class AsyncPGVectorStore(VectorStore):
                 return f"{field_selector} = ANY(:{param_name})", {
                     f"{param_name}": filter_value
                 }
-            else:  # i.e. $nin
-                return f"{field_selector} <> ALL (:{param_name})", {
-                    f"{param_name}": filter_value
-                }
+            predicate = f"{field_selector} <> ALL (:{param_name})"
+            if json_text is not None:
+                # A type mismatch yields NULL from CASE but still matches $nin.
+                # The original ->> expression excludes missing keys and JSON null.
+                predicate = f"COALESCE({predicate}, {json_text} IS NOT NULL)"
+            return predicate, {param_name: filter_value}
 
         elif operator in {"$like", "$ilike"}:
             param_name = f"{field_param_prefix}_{operator.replace('$', '')}_{suffix_id}"
