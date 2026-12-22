@@ -9,6 +9,7 @@ METADATAS = [
         "dimensions": [18.5, 7.2, 21.0],
         "inventory_location": [101, 102],
         "available_quantity": 50,
+        "specs": {"weight": 12},
     },
     {
         "name": "Ergonomic Office Chair",
@@ -20,6 +21,7 @@ METADATAS = [
         "dimensions": [65.0, 60.0, 110.0],
         "inventory_location": [201],
         "available_quantity": 10,
+        "specs": {"weight": 9.5},
     },
     {
         "name": "Stainless Steel Water Bottle",
@@ -30,6 +32,7 @@ METADATAS = [
         "tags": ["hydration", "eco-friendly", "kitchen"],
         "dimensions": [7.5, 7.5, 25.0],
         "available_quantity": 0,
+        "specs": {"weight": "n/a"},
     },
     {
         "name": "Smart Fitness Tracker",
@@ -43,6 +46,7 @@ METADATAS = [
         "available_quantity": 100,
         "specs": {
             "screen": "OLED",
+            "weight": 20,
             "battery_life_days": 7,
         },
     },
@@ -247,6 +251,24 @@ FILTERING_TEST_CASES = [
         {"specs.screen": "OLED"},
         ["FT004"],
     ),
+    # The same JSON field can contain integers, decimals and strings.
+    ({"specs.weight": {"$gt": 10}}, ["WH001", "FT004"]),
+    ({"specs.weight": {"$gt": 10.0}}, ["WH001", "FT004"]),
+    ({"specs.weight": {"$eq": "12"}}, []),
+    ({"specs.weight": {"$eq": "n/a"}}, ["WB003"]),
+    ({"specs.weight": {"$eq": True}}, []),
+    ({"specs.weight": {"$between": [9, 10]}}, ["EC002"]),
+    ({"specs.weight": {"$in": [12, 20]}}, ["WH001", "FT004"]),
+    ({"specs.weight": {"$nin": ["n/a"]}}, ["WH001", "FT004", "EC002"]),
+    ({"specs.weight": {"$nin": [12, 20]}}, ["WB003", "EC002"]),
+    # A missing key is excluded by $nin but included by $not of $in.
+    ({"specs.battery_life_days": {"$nin": ["n/a"]}}, ["FT004"]),
+    (
+        {"$not": {"specs.battery_life_days": {"$in": ["n/a"]}}},
+        ["WH001", "FT004", "WB003", "EC002"],
+    ),
+    ({"$not": [{"specs.battery_life_days": {"$lte": 7}}]}, ["WH001", "WB003", "EC002"]),
+    ({"$not": {"specs.weight": {"$gt": 10}}}, ["WB003", "EC002"]),
 ]
 
 NEGATIVE_TEST_CASES = [
