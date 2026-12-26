@@ -1145,11 +1145,13 @@ class AsyncPGVectorStore(VectorStore):
                 included_fields.append(field)
                 columns.extend(cols)
 
+        final_results: dict[str, list] = {field: [] for field in included_fields}
+        if ids is not None and len(ids) == 0:
+            return final_results
+
         results = await self.__query_collection_with_filter(
             limit=limit, offset=offset, filter=final_filter, columns=columns, **kwargs
         )
-
-        final_results: dict[str, list] = {field: [] for field in included_fields}
 
         for row in results:
             final_results["ids"].append(str(row[self.id_column]))
@@ -1174,6 +1176,8 @@ class AsyncPGVectorStore(VectorStore):
 
     async def aget_by_ids(self, ids: Sequence[str]) -> list[Document]:
         """Get documents by ids."""
+        if len(ids) == 0:
+            return []
 
         columns = self.metadata_columns + [
             self.id_column,

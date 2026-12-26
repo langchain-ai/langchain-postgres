@@ -271,6 +271,13 @@ class TestVectorStoreSearch:
 
         assert results[0] == Document(page_content="foo", id=ids[0])
 
+    async def test_aget_by_ids_empty(self, vs: PGVectorStore) -> None:
+        assert await vs.aget_by_ids([]) == []
+
+    async def test_aget_empty_ids(self, vs: PGVectorStore) -> None:
+        assert set((await vs.aget())["ids"]) == set(ids)
+        assert await vs.aget(ids=[]) == {"ids": [], "documents": [], "metadatas": []}
+
     async def test_aget_by_ids_custom_vs(self, vs_custom: PGVectorStore) -> None:
         test_ids = [ids[0]]
         results = await vs_custom.aget_by_ids(ids=test_ids)
@@ -493,6 +500,15 @@ class TestVectorStoreSearchSync:
 
         res = vs_custom_filter_sync.get(ids=ids[:2])
         assert set(res["ids"]) == set(ids[:2])
+
+    def test_sync_vectorstore_get_empty_ids(
+        self, vs_custom_filter_sync: PGVectorStore
+    ) -> None:
+        res = vs_custom_filter_sync.get(
+            ids=(), where_document={"$in": texts[:2]}, include=["embeddings"]
+        )
+        assert res == {"ids": [], "embeddings": []}
+        assert vs_custom_filter_sync.get_by_ids(()) == []
 
     def test_sync_vectorstore_get_docs(
         self, vs_custom_filter_sync: PGVectorStore
