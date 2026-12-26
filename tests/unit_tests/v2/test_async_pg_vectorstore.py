@@ -127,6 +127,22 @@ class TestVectorStore:
         assert len(results) == 6
         await aexecute(engine, f'TRUNCATE TABLE "{DEFAULT_TABLE}"')
 
+    @pytest.mark.parametrize("precomputed", [False, True])
+    async def test_add_text_iterator(
+        self, engine: PGEngine, vs: AsyncPGVectorStore, precomputed: bool
+    ) -> None:
+        try:
+            if precomputed:
+                ids = await vs.aadd_embeddings(iter(texts), embeddings)
+            else:
+                ids = await vs.aadd_texts(iter(texts))
+
+            assert len(ids) == len(texts)
+            stored = await vs.aget_by_ids(ids)
+            assert {doc.id: doc.page_content for doc in stored} == dict(zip(ids, texts))
+        finally:
+            await aexecute(engine, f'TRUNCATE TABLE "{DEFAULT_TABLE}"')
+
     async def test_aadd_texts_edge_cases(
         self, engine: PGEngine, vs: AsyncPGVectorStore
     ) -> None:
