@@ -111,7 +111,12 @@ the chat messages will be stored.
 The `session_id` is a unique identifier for the chat session. It can be assigned
 by the caller using `uuid.uuid4()`.
 
+Set `DATABASE_URL` to your PostgreSQL connection string before running the examples.
+
+### Sync chat history
+
 ```python
+import os
 import uuid
 
 from langchain_core.messages import SystemMessage, AIMessage, HumanMessage
@@ -119,8 +124,7 @@ from langchain_postgres import PostgresChatMessageHistory
 import psycopg
 
 # Establish a synchronous connection to the database
-# (or use psycopg.AsyncConnection for async)
-conn_info = ...  # Fill in with your connection info
+conn_info = os.environ["DATABASE_URL"]
 sync_connection = psycopg.connect(conn_info)
 
 # Create the table schema (only needs to be done once)
@@ -144,6 +148,38 @@ chat_history.add_messages(
 )
 
 print(chat_history.messages)
+sync_connection.close()
+```
+
+### Async chat history
+
+Await `psycopg.AsyncConnection.connect()` before passing its result to
+`async_connection`. Passing a synchronous connection or the unawaited
+coroutine causes the first async read or write to fail.
+
+```python
+import asyncio
+import os
+import uuid
+
+import psycopg
+from langchain_core.messages import HumanMessage
+from langchain_postgres import PostgresChatMessageHistory
+
+
+async def main():
+    conn_info = os.environ["DATABASE_URL"]
+    async with await psycopg.AsyncConnection.connect(conn_info) as conn:
+        table_name = "chat_history"
+        await PostgresChatMessageHistory.acreate_tables(conn, table_name)
+        history = PostgresChatMessageHistory(
+            table_name, str(uuid.uuid4()), async_connection=conn
+        )
+        await history.aadd_messages([HumanMessage(content="Hello")])
+        print(await history.aget_messages())
+
+
+asyncio.run(main())
 ```
 
 ## Google Cloud Integrations

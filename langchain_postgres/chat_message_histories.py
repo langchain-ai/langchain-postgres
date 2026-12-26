@@ -132,7 +132,9 @@ class PostgresChatMessageHistory(BaseChatMessageHistory):
             session_id: The session ID to use for the chat message history
             table_name: The name of the database table to use
             sync_connection: An existing psycopg connection instance
-            async_connection: An existing psycopg async connection instance
+            async_connection: The connection returned by
+                ``await psycopg.AsyncConnection.connect(conn_info)``. Use
+                ``aget_messages()`` and ``aadd_messages()`` with this connection.
 
         Usage:
             - Use the create_tables or acreate_tables method to set up the table
@@ -150,15 +152,15 @@ class PostgresChatMessageHistory(BaseChatMessageHistory):
 
         .. code-block:: python
 
+            import os
             import uuid
 
             from langchain_core.messages import SystemMessage, AIMessage, HumanMessage
             from langchain_postgres import PostgresChatMessageHistory
             import psycopg
 
-            # Establish a synchronous connection to the database
-            # (or use psycopg.AsyncConnection for async)
-            sync_connection = psycopg2.connect(conn_info)
+            conn_info = os.environ["DATABASE_URL"]
+            sync_connection = psycopg.connect(conn_info)
 
             # Create the table schema (only needs to be done once)
             table_name = "chat_history"
@@ -181,6 +183,7 @@ class PostgresChatMessageHistory(BaseChatMessageHistory):
             ])
 
             print(chat_history.messages)
+            sync_connection.close()
         """
         if not sync_connection and not async_connection:
             raise ValueError("Must provide sync_connection or async_connection")
