@@ -654,10 +654,14 @@ class AsyncPGVectorStore(VectorStore):
             "hybrid_search_config", self.hybrid_search_config
         )
 
+        fts_query = (
+            hybrid_search_config.fts_query
+            if hybrid_search_config and hybrid_search_config.fts_query
+            else kwargs.get("fts_query", "")
+        )
         final_k = k if k is not None else self.k
-
         dense_limit = final_k
-        if hybrid_search_config:
+        if hybrid_search_config and fts_query:
             dense_limit = hybrid_search_config.primary_top_k
 
         operator = self.distance_strategy.operator
@@ -710,11 +714,6 @@ class AsyncPGVectorStore(VectorStore):
                 result_map = result.mappings()
                 dense_results = result_map.fetchall()
 
-        fts_query = (
-            hybrid_search_config.fts_query
-            if hybrid_search_config and hybrid_search_config.fts_query
-            else kwargs.get("fts_query", "")
-        )
         if hybrid_search_config and fts_query:
             hybrid_search_config.fusion_function_parameters["fetch_top_k"] = final_k
             # do the sparse query
