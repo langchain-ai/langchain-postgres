@@ -253,6 +253,17 @@ class TestVectorStoreSearch:
         assert result[0][0] == Document(page_content="foo", id=ids[0])
         assert result[0][1] == 0
 
+    @pytest.mark.parametrize("k", [1, 3, None])
+    async def test_vector_only_search_with_hybrid_config_respects_k(
+        self, vs: AsyncPGVectorStore, k: int | None
+    ) -> None:
+        embedding = embeddings_service.embed_query("foo")
+        results = await vs.asimilarity_search_by_vector(
+            embedding, k=k, hybrid_search_config=HybridSearchConfig(primary_top_k=2)
+        )
+        assert len(results) == (vs.k if k is None else k)
+        assert results[0].id == ids[0]
+
     async def test_similarity_search_with_relevance_scores_threshold_cosine(
         self, vs: AsyncPGVectorStore
     ) -> None:
