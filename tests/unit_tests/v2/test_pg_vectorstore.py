@@ -361,6 +361,11 @@ class TestVectorStore:
         results = await afetch(engine_sync, f'SELECT * FROM "{test_table}"')
         assert len(results) == 3
 
+        deleted = vs_filter.delete(ids=[], filter={"source": "postgres"})
+        results = await afetch(engine_sync, f'SELECT * FROM "{test_table}"')
+        assert len(results) == 3
+        assert deleted is False
+
         # Delete all documents with source="postgres" using sync method
         vs_filter.delete(filter={"source": "postgres"})
         results = await afetch(engine_sync, f'SELECT * FROM "{test_table}"')

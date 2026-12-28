@@ -442,7 +442,8 @@ class AsyncPGVectorStore(VectorStore):
                    not on fields stored in the metadata_json_column.
 
         Returns:
-            True if deletion was successful, False if no criteria provided.
+            True if deletion was successful, False if no criteria were provided
+            or an empty list of IDs was passed.
 
         Raises:
             :class:`InvalidTextRepresentationError <asyncpg.exceptions.InvalidTextRepresentationError>`: if the `ids` data type does not match that of the `id_column`.
@@ -458,14 +459,16 @@ class AsyncPGVectorStore(VectorStore):
             Delete by both IDs and filter (must match both criteria):
                 await vectorstore.adelete(ids=["id1", "id2"], filter={"status": "archived"})
         """
-        if not ids and not filter:
+        if ids is None and not filter:
             return False
 
         where_clauses = []
         param_dict = {}
 
         # Handle ID-based deletion
-        if ids:
+        if ids is not None:
+            if not ids:
+                return False
             placeholders = ", ".join(f":id_{i}" for i in range(len(ids)))
             id_params = {f"id_{i}": id for i, id in enumerate(ids)}
             param_dict.update(id_params)

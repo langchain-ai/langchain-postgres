@@ -279,7 +279,8 @@ class PGVectorStore(VectorStore):
                    not on fields stored in the metadata_json_column.
 
         Returns:
-            True if deletion was successful, False if no criteria provided.
+            True if deletion was successful, False if no criteria were provided
+            or an empty list of IDs was passed.
 
         Raises:
             :class:`InvalidTextRepresentationError <asyncpg.exceptions.InvalidTextRepresentationError>`: if the `ids` data type does not match that of the `id_column`.
@@ -315,7 +316,8 @@ class PGVectorStore(VectorStore):
                    not on fields stored in the metadata_json_column.
 
         Returns:
-            True if deletion was successful, False if no criteria provided.
+            True if deletion was successful, False if no criteria were provided
+            or an empty list of IDs was passed.
 
         Raises:
             :class:`InvalidTextRepresentationError <asyncpg.exceptions.InvalidTextRepresentationError>`: if the `ids` data type does not match that of the `id_column`.
