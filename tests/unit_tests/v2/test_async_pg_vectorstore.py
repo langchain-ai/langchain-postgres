@@ -317,6 +317,11 @@ class TestVectorStore:
         results = await afetch(engine, f'SELECT * FROM "{test_table}"')
         assert len(results) == 3
 
+        deleted = await vs_filter.adelete(ids=[], filter={"source": "web"})
+        results = await afetch(engine, f'SELECT * FROM "{test_table}"')
+        assert len(results) == 3
+        assert deleted is False
+
         # Try to delete ids[0] and ids[2] but only where source="web"
         # This should delete nothing since ids[0] and ids[2] have source="postgres"
         # With AND logic, it means id IN (ids) AND source="web"
