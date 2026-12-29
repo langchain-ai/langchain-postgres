@@ -72,21 +72,27 @@ class TestIndex:
         await vs.adrop_vector_index(DEFAULT_INDEX_NAME)
         yield vs
 
-    async def test_apply_default_name_vector_index(self, engine: PGEngine) -> None:
+    async def test_apply_default_name_vector_index(
+        self, engine: PGEngine, vs: AsyncPGVectorStore
+    ) -> None:
         await engine._ainit_vectorstore_table(
             SIMPLE_TABLE, VECTOR_SIZE, overwrite_existing=True
         )
-        vs = await AsyncPGVectorStore.create(
+        other_vs = await AsyncPGVectorStore.create(
             engine,
             embedding_service=embeddings_service,
             table_name=SIMPLE_TABLE,
         )
-        await vs.aadd_texts(texts, ids=ids)
-        await vs.adrop_vector_index()
+        await other_vs.aadd_texts(texts, ids=ids)
+        await other_vs.adrop_vector_index()
         index = HNSWIndex()
         await vs.aapply_vector_index(index)
+        await other_vs.aapply_vector_index(index)
+        assert index.name is None
         assert await vs.is_valid_index()
+        assert await other_vs.is_valid_index()
         await vs.adrop_vector_index()
+        await other_vs.adrop_vector_index()
 
     async def test_aapply_vector_index(self, vs: AsyncPGVectorStore) -> None:
         index = HNSWIndex(name=DEFAULT_INDEX_NAME)
