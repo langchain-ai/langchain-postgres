@@ -338,19 +338,29 @@ class PGVector(VectorStore):
     Async:
         .. code-block:: python
 
+            async_store = PGVector(
+                embeddings=OpenAIEmbeddings(model="text-embedding-3-large"),
+                collection_name=collection_name,
+                connection=connection,
+                async_mode=True,
+            )
+
             # add documents
-            # await vector_store.aadd_documents(documents=documents, ids=ids)
+            # await async_store.aadd_documents(documents=documents, ids=ids)
 
             # delete documents
-            # await vector_store.adelete(ids=["3"])
+            # await async_store.adelete(ids=["3"])
 
             # search
-            # results = vector_store.asimilarity_search(query="thud",k=1)
+            # results = await async_store.asimilarity_search(query="thud", k=1)
 
             # search with score
-            results = await vector_store.asimilarity_search_with_score(query="qux",k=1)
-            for doc,score in results:
+            results = await async_store.asimilarity_search_with_score(query="qux", k=1)
+            for doc, score in results:
                 print(f"* [SIM={score:3f}] {doc.page_content} [{doc.metadata}]")
+
+            # use as retriever
+            docs = await async_store.as_retriever().ainvoke("thud")
 
         .. code-block:: python
 
@@ -389,10 +399,13 @@ class PGVector(VectorStore):
         async_mode: bool = False,
     ) -> None:
         """Initialize the PGVector store.
-        For an async version, use `PGVector.acreate()` instead.
+        For async operations, pass `async_mode=True` with a connection string
+        or pass an `AsyncEngine`. Await the store's async methods.
 
         Args:
             connection: Postgres connection string or (async)engine.
+            async_mode: Use an async engine for a connection string. If you pass
+                an engine, its type determines the mode.
             embeddings: Any embedding function implementing
                 `langchain.embeddings.base.Embeddings` interface.
             embedding_length: The length of the embedding vector. (default: None)
