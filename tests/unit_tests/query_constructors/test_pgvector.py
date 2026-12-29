@@ -10,8 +10,14 @@ from langchain_core.structured_query import (
 )
 
 from langchain_postgres import PGVectorTranslator
+from langchain_postgres.vectorstores import SUPPORTED_OPERATORS
 
 DEFAULT_TRANSLATOR = PGVectorTranslator()
+
+
+def test_allowed_comparators_are_supported_by_pgvector() -> None:
+    operators = {f"${comp.value}" for comp in DEFAULT_TRANSLATOR.allowed_comparators}
+    assert operators <= SUPPORTED_OPERATORS
 
 
 def test_visit_comparison() -> None:

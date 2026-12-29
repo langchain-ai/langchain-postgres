@@ -22,7 +22,6 @@ class PGVectorTranslator(Visitor):
         Comparator.LT,
         Comparator.IN,
         Comparator.NIN,
-        Comparator.CONTAIN,
         Comparator.LIKE,
     ]
     """Subset of allowed logical comparators."""
