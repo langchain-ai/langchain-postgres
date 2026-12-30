@@ -291,6 +291,7 @@ class AsyncPGVectorStore(VectorStore):
         Raises:
             :class:`InvalidTextRepresentationError <asyncpg.exceptions.InvalidTextRepresentationError>`: if the `ids` data type does not match that of the `id_column`.
         """
+        texts = list(texts)
         if not ids:
             ids = [str(uuid.uuid4()) for _ in texts]
         else:
@@ -394,14 +395,15 @@ class AsyncPGVectorStore(VectorStore):
         Raises:
             :class:`InvalidTextRepresentationError <asyncpg.exceptions.InvalidTextRepresentationError>`: if the `ids` data type does not match that of the `id_column`.
         """
+        texts = list(texts)
         # Check for inline embedding query
         inline_template_func = getattr(
             self.embedding_service, "embed_query_inline_template", None
         )
         if callable(inline_template_func):
-            embeddings: list[list[float]] = [[] for _ in list(texts)]
+            embeddings: list[list[float]] = [[] for _ in texts]
         else:
-            embeddings = await self.embedding_service.aembed_documents(list(texts))
+            embeddings = await self.embedding_service.aembed_documents(texts)
 
         ids = await self.aadd_embeddings(
             texts, embeddings, metadatas=metadatas, ids=ids, **kwargs
