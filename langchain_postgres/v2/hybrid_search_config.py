@@ -10,7 +10,7 @@ from .indexes import DistanceStrategy
 def _normalize_scores(
     results: Sequence[dict[str, Any]], is_distance_metric: bool
 ) -> Sequence[dict[str, Any]]:
-    """Normalizes scores to a 0-1 scale, where 1 is best."""
+    """Store normalized scores in the copied rows' distance field, where 1 is best."""
     if not results:
         return []
 
@@ -22,7 +22,7 @@ def _normalize_scores(
     if score_range == 0:
         # All documents are of the highest quality (1.0)
         for item in results:
-            item["normalized_score"] = 1.0
+            item["distance"] = 1.0
         return list(results)
 
     for item in results:
@@ -31,10 +31,10 @@ def _normalize_scores(
         normalized = (score - min_score) / score_range
         if is_distance_metric:
             # For distance, a lower score is better, so we invert the result.
-            item["normalized_score"] = 1.0 - normalized
+            item["distance"] = 1.0 - normalized
         else:
             # For similarity (like keyword search), a higher score is better.
-            item["normalized_score"] = normalized
+            item["distance"] = normalized
 
     return list(results)
 
@@ -89,14 +89,13 @@ def weighted_sum_ranking(
     # Process primary results
     for item in normalized_primary:
         doc_id = str(list(item.values())[0])
-        # Set the 'distance' key with the weighted primary score
-        item["distance"] = item["normalized_score"] * primary_results_weight
+        item["distance"] *= primary_results_weight
         weighted_scores[doc_id] = item
 
     # Process secondary results
     for item in normalized_secondary:
         doc_id = str(list(item.values())[0])
-        secondary_weighted_score = item["normalized_score"] * secondary_results_weight
+        secondary_weighted_score = item["distance"] * secondary_results_weight
 
         if doc_id in weighted_scores:
             # Add to the existing 'distance' score
@@ -109,9 +108,6 @@ def weighted_sum_ranking(
     ranked_results = sorted(
         weighted_scores.values(), key=lambda item: item["distance"], reverse=True
     )
-
-    for result in ranked_results:
-        result.pop("normalized_score", None)
 
     return ranked_results[:fetch_top_k]
 

@@ -26,6 +26,23 @@ def get_row(doc_id: str, score: float, content: str = "content") -> RowMapping:
 
 
 class TestWeightedSumRanking:
+    def test_preserves_normalized_score_column(self) -> None:
+        def row(doc_id: str, score: float, distance: float) -> RowMapping:
+            return cast(
+                RowMapping,
+                {"id": doc_id, "normalized_score": score, "distance": distance},
+            )
+
+        results = weighted_sum_ranking(
+            [row("a", 0.7, 0.1), row("b", 0.2, 0.9)], [row("c", 0.3, 0.8)]
+        )
+
+        assert {r["id"]: (r["normalized_score"], r["distance"]) for r in results} == {
+            "a": (0.7, 0.5),
+            "b": (0.2, 0.0),
+            "c": (0.3, 0.5),
+        }
+
     def test_empty_inputs(self) -> None:
         """Tests that the function handles empty inputs gracefully."""
         results = weighted_sum_ranking([], [])
