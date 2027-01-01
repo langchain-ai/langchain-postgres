@@ -5,6 +5,7 @@ import copy
 import datetime
 import json
 import uuid
+from decimal import Decimal
 from typing import Any, Callable, Iterable, Optional, Sequence
 
 import numpy as np
@@ -1273,6 +1274,13 @@ class AsyncPGVectorStore(VectorStore):
             operator = "$eq"
             filter_value = value
 
+        # psycopg needs one array element type. Use NUMERIC for both the
+        # array and the JSON cast so neither order loses precision.
+        mixed_numbers = (
+            operator in {"$in", "$nin"}
+            and isinstance(filter_value, (list, tuple))
+            and {type(item) for item in filter_value} == {int, float}
+        )
         field_selector = field
         field_column = field.split(".")[0]
         field_param_prefix = field.replace(".", "_")
@@ -1298,6 +1306,8 @@ class AsyncPGVectorStore(VectorStore):
                 else type(filter_value)
             )
             postgres_type = PYTHON_TO_POSTGRES_TYPE_MAP.get(filter_value_type)
+            if mixed_numbers:
+                postgres_type = "NUMERIC"
             if postgres_type is None:
                 raise ValueError(f"Unsupported type: {filter_value_type}")
             if postgres_type != "TEXT" and operator != "$exists":
@@ -1325,7 +1335,6 @@ class AsyncPGVectorStore(VectorStore):
                 },
             )
         elif operator in {"$in", "$nin"}:
-            # We'll do force coercion to text
             for val in filter_value:
                 if not isinstance(val, (str, int, float)):
                     raise NotImplementedError(
@@ -1337,14 +1346,16 @@ class AsyncPGVectorStore(VectorStore):
                         f"Unsupported type: {type(val)} for value: {val}"
                     )
             param_name = f"{field_param_prefix}_{operator.replace('$', '')}_{suffix_id}"
+            array_param = f":{param_name}"
+            if mixed_numbers:
+                filter_value = [Decimal(str(item)) for item in filter_value]
+                # Otherwise asyncpg infers int[] for integer columns and
+                # truncates fractional values before comparison.
+                array_param = f"CAST({array_param} AS NUMERIC[])"
+            params = {param_name: filter_value}
             if operator == "$in":
-                return f"{field_selector} = ANY(:{param_name})", {
-                    f"{param_name}": filter_value
-                }
-            else:  # i.e. $nin
-                return f"{field_selector} <> ALL (:{param_name})", {
-                    f"{param_name}": filter_value
-                }
+                return f"{field_selector} = ANY({array_param})", params
+            return f"{field_selector} <> ALL ({array_param})", params
 
         elif operator in {"$like", "$ilike"}:
             param_name = f"{field_param_prefix}_{operator.replace('$', '')}_{suffix_id}"

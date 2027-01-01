@@ -209,6 +209,14 @@ FILTERING_TEST_CASES = [
         {"available_quantity": {"$in": [0, 10]}},
         ["WB003", "EC002"],
     ),
+    (
+        {"price": {"$in": [299, 25.5]}},
+        ["WB003", "EC002"],
+    ),
+    (
+        {"available_quantity": {"$in": [10, 0.5]}},
+        ["EC002"],
+    ),
     # Test nin
     (
         {"name": {"$nin": ["Smart Fitness Tracker", "Stainless Steel Water Bottle"]}},
@@ -218,6 +226,10 @@ FILTERING_TEST_CASES = [
     (
         {"available_quantity": {"$nin": [50, 0, 10]}},
         ["FT004"],
+    ),
+    (
+        {"price": {"$nin": [25.5, 299]}},
+        ["WH001", "FT004"],
     ),
     # These involve special operators like $like, $ilike that
     # may be specified to certain databases.
